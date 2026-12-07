@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DOUJIN ATLAS — 음악게임·동인음악 장르 지도 & AI 코드/리듬 분석기</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%236366f1'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2322d3ee'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <div class="app-layout">
+    <!-- ==================== TOP FILTER & ACTION BAR ==================== -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-logo">
+          <span class="logo-pulse"></span>
+          <span class="brand-title">DOUJIN ATLAS</span>
+        </div>
+        <span class="stats-badge" id="headerStatsBadge">58 GENRES</span>
+      </div>
+
+      <div class="filter-bar">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" class="icon-sm"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input type="text" id="searchInput" placeholder="장르, 곡명, 아티스트, 진행(왕도/마루사) 검색..." autocomplete="off" />
+        </div>
+
+        <select id="clusterFilter" class="filter-select" aria-label="권역 필터">
+          <option value="all">전체 권역 (7)</option>
+        </select>
+
+        <select id="rhythmFilter" class="filter-select" aria-label="리듬 패턴 필터">
+          <option value="all">모든 리듬 패턴</option>
+          <option value="four_on_floor">4-on-the-Floor (정박/오프비트)</option>
+          <option value="breakbeat">Breakbeat (아멘/투스텝)</option>
+          <option value="distorted_kick">Distorted Kick (개버/프렌치/스피드)</option>
+          <option value="rolling_16th">Rolling 16th (사이/트랜스)</option>
+          <option value="halftime_bass">Halftime Bass (덥스텝/퓨처)</option>
+          <option value="triplet_bounce">Triplet / Swing (저지/스윙/민속)</option>
+          <option value="syncopated_rock">Rock / Double-Kick Metal</option>
+        </select>
+
+        <select id="sceneFilter" class="filter-select" aria-label="수록 게임·무대 필터">
+          <option value="all">모든 게임·동인 무대</option>
+          <option value="BMS/BOF">BMS / BOF</option>
+          <option value="SDVX">SOUND VOLTEX</option>
+          <option value="IIDX">beatmania IIDX</option>
+          <option value="Arcaea">Arcaea</option>
+          <option value="maimai">maimai / Chunithm</option>
+          <option value="DJMAX">DJMAX / EZ2ON</option>
+          <option value="Project Sekai">Project Sekai / Vocaloid</option>
+          <option value="Touhou">동방 프로젝트 (Touhou)</option>
+          <option value="M3">M3 / 동인 서클</option>
+        </select>
+
+        <select id="bpmFilter" class="filter-select" aria-label="BPM 구간 필터">
+          <option value="all">전체 BPM</option>
+          <option value="0-140">~ 140 BPM (그루브/미드)</option>
+          <option value="140-170">140 ~ 170 BPM (트랜스/하우스/퓨처)</option>
+          <option value="170-195">170 ~ 195 BPM (J-Core/DnB/Artcore)</option>
+          <option value="195-9999">195+ BPM (초고속)</option>
+        </select>
+
+        <select id="vocalFilter" class="filter-select" aria-label="보컬 유무 필터">
+          <option value="all">전체 (보컬·연주)</option>
+          <option value="vocal_any">🎤 모든 보컬곡</option>
+          <option value="vocal_synth">🤖 합성음성 (보카로/SynthV/CeVIO)</option>
+          <option value="vocal_human">🎙️ 사람 보컬 (성우/동인/feat.)</option>
+          <option value="instrumental">🎹 인스트루멘탈 (연주곡)</option>
+        </select>
+
+        <select id="progFilter" class="filter-select" aria-label="코드 진행으로 찾기">
+          <option value="all">코드 진행으로 찾기</option>
+          <option value="royal_road">왕도진행 (IV-V-iii-vi)</option>
+          <option value="marusa">마루사 진행 (IVmaj7-III7-vi7)</option>
+          <option value="komuro">코무로 진행 (vi-IV-V-I)</option>
+          <option value="aeolian_boss">애올리안 단조 진행 (i-bVI-bVII-i)</option>
+          <option value="gothic_harmonic">고딕 화성단조 (i-iv-V7-i)</option>
+          <option value="phrygian_pedal">프리지안 텐션 (i-bII-i)</option>
+          <option value="canon">캐논 변주 (I-V-vi-iii-IV)</option>
+          <option value="jazz_251">재즈 투파이브원 (ii7-V7-Imaj7)</option>
+        </select>
+      </div>
+
+      <div class="action-group">
+        <button class="btn btn-primary" id="openAnalyzeModalBtn">
+          <span>+ YouTube 분석</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== MAIN WORKSPACE ==================== -->
+    <main class="workspace">
+      <!-- 2D Interactive Genre Map -->
+      <section class="map-stage" aria-label="2D Genre Atlas">
+        <canvas id="atlasCanvas"></canvas>
+
+        <!-- Axis & Legend Overlays -->
+        <div class="axis-label axis-top">▲ HYPER-SPEED · HIGH DENSITY (190~300+ BPM)</div>
+        <div class="axis-label axis-bottom">▼ GROOVE · MIDTEMPO · ATMOSPHERIC (70~140 BPM)</div>
+        <div class="axis-label axis-left">◀ ACOUSTIC · CLASSICAL · MELODIC</div>
+        <div class="axis-label axis-right">HARD · DISTORTED · SYNTHETIC ▶</div>
+
+        <div class="map-controls">
+          <label class="toggle-chip">
+            <input type="checkbox" id="toggleTracksOnMap" checked />
+            <span>곡 위성 핀 표시</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="toggleEdgesOnMap" checked />
+            <span>인접 장르 연결선</span>
+          </label>
+          <div class="zoom-group">
+            <button class="icon-btn" id="zoomInBtn" title="확대">+</button>
+            <button class="icon-btn" id="zoomOutBtn" title="축소">−</button>
+            <button class="icon-btn" id="zoomResetBtn" title="전체 보기">⟲</button>
+          </div>
+        </div>
+
+        <div class="cluster-legend" id="clusterLegend"></div>
+        <div class="map-tooltip" id="mapTooltip" hidden></div>
+      </section>
+
+      <!-- Right Inspector Panel -->
+      <aside class="inspector" id="inspectorPanel">
+        <div class="inspector-empty" id="inspectorEmpty">
+          <div class="empty-orb"></div>
+          <h2>장르 노드 또는 곡 핀을 선택하세요</h2>
+          <p>
+            좌측 2D 지형도에서 <strong>57개 리듬게임·동인 세부 장르</strong>의 BPM 대역, 16스텝 드럼 패턴,
+            화성 진행을 직접 들어보거나,<br />
+            우측 상단 <strong>+ YouTube 분석</strong>으로 원하는 곡의 장르 블렌딩과 마디별 코드를 자동 추출할 수 있습니다.
+          </p>
+          <div class="quick-genre-picks" id="quickGenrePicks"></div>
+        </div>
+
+        <!-- Genre Detail View -->
+        <div class="inspector-content" id="genreDetailView" hidden></div>
+
+        <!-- Track Detail & Live YouTube Chord Sync View -->
+        <div class="inspector-content" id="trackDetailView" hidden>
+          <div class="track-header-top" id="trackHeaderMount"></div>
+          <div class="yt-player-shell">
+            <div id="ytPlayerMount"></div>
+          </div>
+          <div id="trackChordSyncMount"></div>
+          <div id="trackAnalysisMount"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- ==================== YOUTUBE ANALYZE MODAL ==================== -->
+  <div class="modal-backdrop" id="analyzeModal" hidden>
+    <div class="modal-card" role="dialog" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <h3 id="modalTitle">YouTube 음원 / 재생목록 AI·DSP 분석</h3>
+        <button class="icon-btn" id="closeAnalyzeModalBtn" aria-label="닫기">✕</button>
+      </div>
+      <p class="modal-desc">
+        동인음악·리듬게임 수록곡·보컬로이드·BMS 영상 또는 재생목록 URL을 붙여넣으세요.
+        임시 오디오에서 <strong>옥타브 보정 BPM·변박, 16스텝 리듬 패턴, 조성·마디별 코드 진행</strong>만 추출한 뒤 원본 오디오는 즉시 삭제합니다.
+      </p>
+      <div class="modal-form">
+        <input
+          type="url"
+          id="youtubeUrlInput"
+          class="url-input"
+          placeholder="https://www.youtube.com/watch?v=... 또는 playlist?list=..."
+        />
+        <button class="btn btn-primary" id="startAnalyzeBtn">분석 시작</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap">
+        <select id="modalExpectedGenre" class="filter-select" style="flex:1;min-width:200px">
+          <option value="">🤖 AI 자동 장르 판별 (일반 분석)</option>
+        </select>
+        <select id="modalPlaylistLimit" class="filter-select" title="재생목록일 경우 가져올 최대 곡 수">
+          <option value="10">재생목록 최대 10곡</option>
+          <option value="20">재생목록 최대 20곡</option>
+          <option value="30">재생목록 최대 30곡</option>
+        </select>
+      </div>
+
+      <div class="job-status-box" id="jobStatusBox" hidden>
+        <div class="job-bar-track">
+          <div class="job-bar-fill" id="jobBarFill" style="width: 0%"></div>
+        </div>
+        <div class="job-status-text" id="jobStatusText">대기 중...</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script src="/assets/app.js"></script>
+</body>
+</html>
